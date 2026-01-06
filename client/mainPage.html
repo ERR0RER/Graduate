@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<link rel="stylesheet" href="CSS/mainPage.css">
+	<title>AI Document Analyzer</title>
+</head>
+
+<body>
+	<div class="container">
+		<header>
+			<h1>Graduate <span>AI</span></h1>
+			<p>Загрузите документ или изображение для интеллектуального анализа</p>
+		</header>
+
+		<div class="upload-section" style="user-select: none;">
+			<label for="selectFile" class="drop-zone" id="dropZone">
+				<div class="icon">📁</div>
+				<span class="drop-zone__prompt">Перетащите файл сюда или кликните для выбора</span>
+				<input type="file" name="file" id="selectFile" accept=".png, .jpg, .jpeg, .pdf" hidden>
+			</label>
+			<div id="fileInfo" class="file-info"></div>
+		</div>
+
+		<div id="loading" class="loading hidden">
+			<div class="spinner"></div>
+			<p>Нейросеть изучает ваш файл...</p>
+		</div>
+
+		<div id="resultBox" class="result-box hidden">
+			<h3>Результат анализа:</h3>
+			<div id="analysisText" class="analysis-content"></div>
+			<button onclick="window.location.reload()">Загрузить другой файл</button>
+		</div>
+	</div>
+
+	<script src="JS/mainPage.js"></script>
+</body>
+
+</html>
