@@ -8,8 +8,8 @@ POPPLER_PATH = r'C:\poppler\poppler-24.08.0\Library\bin'
 def pdf_to_base64(pdf_path):
     try:
         images = convert_from_path(
-            pdf_path, 
-            dpi=150, 
+            pdf_path,
+            dpi=150,
             poppler_path=POPPLER_PATH,
             first_page=1,
             last_page=1
