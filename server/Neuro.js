@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const PORT = process.env.PORT || 3000;
-const uploadDir = path.join(__dirname, '..', 'uploads');
+const uploadDir = path.resolve(__dirname, '../uploads');
 
 if (!fs.existsSync(uploadDir)) {
 	fs.mkdirSync(uploadDir, { recursive: true });
@@ -24,17 +24,8 @@ const VISION_MODEL = 'llava';
 const TEXT_MODEL = 'llama3';
 const ANALYZE_INTERFACE = '/api/v1/analyze';
 
-const PROMPT = `Действуй как профессиональный аналитик документов. Твоя задача — извлечь данные и представить их в строгом текстовом виде БЕЗ использования Markdown.
-Используй структуру:
-ТИП ДОКУМЕНТА: (название)
-ОСНОВНЫЕ РЕКВИЗИТЫ: (дата, номер, ИНН/БИК если есть)
-СТОРОНЫ: (кто выдал, кому выдано)
-СУТЬ: (краткое содержание в 3-4 предложениях)
-ИТОГОВЫЕ ЗНАЧЕНИЯ: (суммы, сроки или ключевые показатели)
-Если данных нет, пиши 'Не обнаружено'.`;
-
 const localAI = new OpenAI({
-	baseURL: "http://localhost:11434/v1",
+	baseURL: "http://127.0.0.1:11434/v1",
 	apiKey: "ollama",
 });
 
@@ -49,10 +40,19 @@ const upload = multer({ storage });
 app.use(cors());
 app.use(express.json());
 
-app.use(express.static(path.join(__dirname, '../client')));
+app.use(express.static(path.resolve(__dirname, '../client')));
+
+const PROMPT = `Действуй как профессиональный аналитик документов. Твоя задача — извлечь данные и представить их в строгом текстовом виде БЕЗ использования Markdown.
+Используй структуру:
+ТИП ДОКУМЕНТА: (название)
+ОСНОВНЫЕ РЕКВИЗИТЫ: (дата, номер, ИНН/БИК если есть)
+СТОРОНЫ: (кто выдал, кому выдано)
+СУТЬ: (краткое содержание в 3-4 предложениях)
+ИТОГОВЫЕ ЗНАЧЕНИЯ: (суммы, сроки или ключевые показатели)
+Если данных нет, пиши 'Не обнаружено'.`;
 
 app.get('/', (req, res) => {
-	res.sendFile(path.join(__dirname, '../client/mainPage.html'));
+	res.sendFile(path.resolve(__dirname, '../client/mainPage.html'));
 });
 
 async function processImage(filePath) {
@@ -73,7 +73,7 @@ async function processImage(filePath) {
 		});
 		return response.choices[0].message.content;
 	} catch (error) {
-		console.error("Ollama Error (Vision):", error.message);
+		console.error("Ollama Error:", error.message);
 		throw error;
 	}
 }
@@ -81,7 +81,6 @@ async function processImage(filePath) {
 async function processPDF(filePath) {
 	const dataBuffer = fs.readFileSync(filePath);
 	const data = await pdf(dataBuffer);
-
 	const response = await localAI.chat.completions.create({
 		model: TEXT_MODEL,
 		messages: [{
@@ -110,20 +109,14 @@ app.post(ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
 			}
 		});
 	} catch (error) {
-		console.error("Analysis Error:", error.message);
-		res.status(500).json({ error: 'Ошибка локальной нейросети', details: error.message });
+		res.status(500).json({ error: 'Ошибка анализа', details: error.message });
 	} finally {
 		if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
 	}
 });
 
-app.get('/api/v1/status', (req, res) => {
-	res.status(200).json({ status: 'online', mode: 'local (Ollama)' });
-});
-
 app.listen(PORT, () => {
-	console.log(`\nСервер диплома запущен!`);
-	console.log(`Главная страница: http://localhost:${PORT}`);
-	console.log(`API эндпоинт: http://localhost:${PORT}${ANALYZE_INTERFACE}`);
-	console.log(`Модели: ${VISION_MODEL} (Vision), ${TEXT_MODEL} (Text)\n`);
+	console.log(`\nGraduate AI запущен!`);
+	console.log(`Интерфейс: http://localhost:${PORT}`);
+	console.log(`Режим: Локальный`);
 });
