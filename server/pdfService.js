@@ -1,8 +1,14 @@
 import { spawn } from 'child_process';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-export async function processScannerPDF(filePath, groq, model, prompt) {
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export async function processScannerPDF(filePath, aiInstance, model, prompt) {
 	return new Promise((resolve, reject) => {
-		const pythonProcess = spawn('python', ['server/converter.py', filePath]);
+		const scriptPath = path.resolve(__dirname, 'converter.py');
+		const pythonProcess = spawn('python', [scriptPath, filePath]);
 
 		let output = '';
 		let errorOutput = '';
@@ -12,33 +18,43 @@ export async function processScannerPDF(filePath, groq, model, prompt) {
 
 		pythonProcess.on('close', async (code) => {
 			if (code !== 0) {
-				console.error("Python Error Output:", errorOutput);
+				console.error("[Python Error]:", errorOutput);
 				return reject(new Error("Ошибка конвертации PDF в Python"));
 			}
 
-			const match = output.match(/---PAGE_START---([\s\S]*?)---PAGE_END---/);
+			const pageRegex = /---PAGE_START---([\s\S]*?)---PAGE_END---/g;
+			const matches = [...output.matchAll(pageRegex)];
 
-			if (!match || !match[1]) {
+			if (matches.length === 0) {
 				return reject(new Error("Страницы не найдены в выводе Python"));
 			}
 
-			const base64Image = match[1].trim();
+			console.log(`[System] Найдено страниц в скане: ${matches.length}. Начинаю анализ...`);
 
 			try {
-				console.log("[Python Bridge] Страница извлечена. Отправка в Groq Vision...");
-				const response = await groq.chat.completions.create({
-					model: model,
-					messages: [{
-						role: 'user',
-						content: [
-							{ type: "text", text: prompt },
-							{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
-						]
-					}]
-				});
-				resolve(response.choices[0].message.content);
-			} catch (groqError) {
-				reject(groqError);
+				let fullAnalysis = "";
+
+				for (let i = 0; i < matches.length; i++) {
+					const base64Image = matches[i][1].trim();
+					console.log(`[Ollama Vision] Анализ страницы №${i + 1}...`);
+
+					const response = await aiInstance.chat.completions.create({
+						model: model,
+						messages: [{
+							role: 'user',
+							content: [
+								{ type: "text", text: `Это страница №${i + 1} документа. ${prompt}` },
+								{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
+							]
+						}]
+					});
+
+					fullAnalysis += `--- СТРАНИЦА №${i + 1} ---\n${response.choices[0].message.content}\n\n`;
+				}
+
+				resolve(fullAnalysis.trim());
+			} catch (error) {
+				reject(error);
 			}
 		});
 	});

@@ -8,6 +8,8 @@ import multer from 'multer';
 import cors from 'cors';
 import pdf from "pdf-parse-new";
 
+import { processScannerPDF } from './pdfService.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -30,7 +32,6 @@ const localAI = new OpenAI({
 });
 
 const app = express();
-
 const storage = multer.diskStorage({
 	destination: (req, file, cb) => cb(null, uploadDir),
 	filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname))
@@ -39,17 +40,24 @@ const upload = multer({ storage });
 
 app.use(cors());
 app.use(express.json());
-
 app.use(express.static(path.resolve(__dirname, '../client')));
 
-const PROMPT = `Действуй как профессиональный аналитик документов. Твоя задача — извлечь данные и представить их в строгом текстовом виде БЕЗ использования Markdown.
-Используй структуру:
-ТИП ДОКУМЕНТА: (название)
-ОСНОВНЫЕ РЕКВИЗИТЫ: (дата, номер, ИНН/БИК если есть)
-СТОРОНЫ: (кто выдал, кому выдано)
-СУТЬ: (краткое содержание в 3-4 предложениях)
-ИТОГОВЫЕ ЗНАЧЕНИЯ: (суммы, сроки или ключевые показатели)
-Если данных нет, пиши 'Не обнаружено'.`;
+const PROMPT = `Ты — экспертный аналитик документов. Твоя задача: провести объективный анализ предоставленного изображения. 
+
+ИНСТРУКЦИИ:
+1. Пиши СТРОГО на русском языке.
+2. Если данных для какого-то пункта нет в тексте, пиши "Не указано", не придумывай информацию.
+3. Соблюдай структуру ответа.
+
+СТРУКТУРА АНАЛИЗА:
+- ТИП ДОКУМЕНТА: (например, Постановление, Договор, Справка, Заявление).
+- ПРЕДМЕТ: (кратко, о чем этот документ).
+- ОСНОВНЫЕ РЕКВИЗИТЫ: (дата, номер, город/место издания).
+- УЧАСТНИКИ: (организации, должностные лица или граждане, упомянутые в тексте).
+- КЛЮЧЕВОЕ СОДЕРЖАНИЕ: (краткий пересказ сути документа в 3-5 предложениях).
+- ЗНАЧИМЫЕ ПОКАЗАТЕЛИ: (суммы, сроки, коэффициенты или иные численные данные, если они есть).
+
+ВНИМАНИЕ: Не используй Markdown-разметку (решетки, звездочки). Только текст.`;
 
 app.get('/', (req, res) => {
 	res.sendFile(path.resolve(__dirname, '../client/mainPage.html'));
@@ -64,16 +72,12 @@ async function processImage(filePath) {
 				role: 'user',
 				content: [
 					{ type: "text", text: PROMPT },
-					{
-						type: "image_url",
-						image_url: { url: `data:image/jpeg;base64,${base64Image}` }
-					}
+					{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
 				]
 			}]
 		});
 		return response.choices[0].message.content;
 	} catch (error) {
-		console.error("Ollama Error:", error.message);
 		throw error;
 	}
 }
@@ -81,6 +85,13 @@ async function processImage(filePath) {
 async function processPDF(filePath) {
 	const dataBuffer = fs.readFileSync(filePath);
 	const data = await pdf(dataBuffer);
+
+	if (data.text.trim().length < 50) {
+		console.log("PDF определен как скан. Запуск Python OCR...");
+		return await processScannerPDF(filePath, localAI, VISION_MODEL, PROMPT);
+	}
+
+	console.log("PDF текстовый. Прямая обработка...");
 	const response = await localAI.chat.completions.create({
 		model: TEXT_MODEL,
 		messages: [{
@@ -109,6 +120,7 @@ app.post(ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
 			}
 		});
 	} catch (error) {
+		console.error("Analysis Error:", error);
 		res.status(500).json({ error: 'Ошибка анализа', details: error.message });
 	} finally {
 		if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
@@ -118,5 +130,5 @@ app.post(ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
 app.listen(PORT, () => {
 	console.log(`\nGraduate AI запущен!`);
 	console.log(`Интерфейс: http://localhost:${PORT}`);
-	console.log(`Режим: Локальный`);
+	console.log('Режим: Локальный')
 });
