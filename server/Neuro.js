@@ -22,9 +22,11 @@ if (!fs.existsSync(uploadDir)) {
 	fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const VISION_MODEL = 'llava';
-const TEXT_MODEL = 'llama3';
-const ANALYZE_INTERFACE = '/api/v1/analyze';
+const MODEL_CONFIG = {
+	VISION_MODEL: 'llava',
+	TEXT_MODEL: 'llama3',
+	ANALYZE_INTERFACE: '/api/v1/analyze'
+}
 
 const localAI = new OpenAI({
 	baseURL: "http://127.0.0.1:11434/v1",
@@ -67,7 +69,7 @@ async function processImage(filePath) {
 	try {
 		const base64Image = fs.readFileSync(filePath).toString('base64');
 		const response = await localAI.chat.completions.create({
-			model: VISION_MODEL,
+			model: MODEL_CONFIG.VISION_MODEL,
 			messages: [{
 				role: 'user',
 				content: [
@@ -88,12 +90,12 @@ async function processPDF(filePath) {
 
 	if (data.text.trim().length < 50) {
 		console.log("PDF определен как скан. Запуск Python OCR...");
-		return await processScannerPDF(filePath, localAI, VISION_MODEL, PROMPT);
+		return await processScannerPDF(filePath, localAI, MODEL_CONFIG.VISION_MODEL, PROMPT);
 	}
 
 	console.log("PDF текстовый. Прямая обработка...");
 	const response = await localAI.chat.completions.create({
-		model: TEXT_MODEL,
+		model: MODEL_CONFIG.TEXT_MODEL,
 		messages: [{
 			role: 'user',
 			content: `${PROMPT}:\n${data.text}`
@@ -102,7 +104,7 @@ async function processPDF(filePath) {
 	return response.choices[0].message.content;
 }
 
-app.post(ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
+app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
 	try {
 		if (!req.file) return res.status(400).json({ error: 'Файл не предоставлен' });
 
@@ -131,4 +133,6 @@ app.listen(PORT, () => {
 	console.log(`\nGraduate AI запущен!`);
 	console.log(`Интерфейс: http://localhost:${PORT}`);
 	console.log('Режим: Локальный')
+	console.log(`VISION MODEL: ${MODEL_CONFIG.VISION_MODEL}
+TEXT MODEL: ${MODEL_CONFIG.TEXT_MODEL}`)
 });

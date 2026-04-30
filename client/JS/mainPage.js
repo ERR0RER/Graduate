@@ -52,3 +52,18 @@ async function handleUpload(file) {
 		alert("Ошибка при анализе: " + error.message);
 	}
 }
+
+	let prompt = document.getElementById('prompt');
+	let textArea = document.getElementById('prompt-area');
+	let isChecked = 0;
+
+	prompt.addEventListener('change', () => {
+		isChecked = !isChecked;
+
+		if (isChecked) {
+			textArea.style.display = 'block';
+		}
+		else {
+			textArea.style.display = 'none';
+		}
+	})

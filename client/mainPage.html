@@ -5,7 +5,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<link rel="stylesheet" href="CSS/mainPage.css">
-	<title>AI Document Analyzer</title>
+	<link rel="shortcut icon" href="./PNG/logo.png" type="image/x-icon">
+	<title>GRADUATE</title>
 </head>
 
 <body>
@@ -13,6 +14,18 @@
 		<header>
 			<h1>Graduate <span>AI</span></h1>
 			<p>Загрузите документ или изображение для интеллектуального анализа</p>
+			<div>
+				<span title="СТРУКТУРА АНАЛИЗА:
+- ТИП ДОКУМЕНТА: (например, Постановление, Договор, Справка, Заявление).
+- ПРЕДМЕТ: (кратко, о чем этот документ).
+- ОСНОВНЫЕ РЕКВИЗИТЫ: (дата, номер, город/место издания).
+- УЧАСТНИКИ: (организации, должностные лица или граждане, упомянутые в тексте).
+- КЛЮЧЕВОЕ СОДЕРЖАНИЕ: (краткий пересказ сути документа в 3-5 предложениях).
+- ЗНАЧИМЫЕ ПОКАЗАТЕЛИ: (суммы, сроки, коэффициенты или иные численные данные, если они есть)."
+					style="cursor: pointer;">Использовать базовый промпт ?</span>
+				<input type="checkbox" name="prompt" id="prompt" checked>
+				<textarea name="prompt" id="prompt-area" style="display: none;"></textarea>
+			</div>
 		</header>
 
 		<div class="upload-section" style="user-select: none;">
