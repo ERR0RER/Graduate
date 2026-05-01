@@ -8,6 +8,7 @@ import multer from 'multer';
 import cors from 'cors';
 import pdf from "pdf-parse-new";
 
+import { processMedia } from './imageExtractionService.js';
 import { generateExport } from './exportService.js';
 import { processScannerPDF } from './pdfService.js';
 
@@ -18,10 +19,16 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const PORT = process.env.PORT || 3000;
 const uploadDir = path.resolve(__dirname, '../uploads');
+const extractedDir = path.resolve(__dirname, '../uploads/extracted');
 
 if (!fs.existsSync(uploadDir)) {
 	fs.mkdirSync(uploadDir, { recursive: true });
 }
+
+if (fs.existsSync(extractedDir)) {
+	fs.rmSync(extractedDir, { recursive: true, force: true });
+}
+fs.mkdirSync(extractedDir, { recursive: true });
 
 const MODEL_CONFIG = {
 	VISION_MODEL: 'llava',
@@ -44,6 +51,7 @@ const upload = multer({ storage });
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.resolve(__dirname, '../client')));
+app.use('/uploads', express.static(uploadDir));
 
 const PROMPT = `Ты — экспертный аналитик документов. Твоя задача: провести объективный анализ предоставленного изображения. 
 
@@ -67,23 +75,19 @@ app.get('/', (req, res) => {
 });
 
 async function processImage(filePath, customPrompt) {
-	try {
-		const base64Image = fs.readFileSync(filePath).toString('base64');
-		const finalPrompt = customPrompt || PROMPT;
-		const response = await localAI.chat.completions.create({
-			model: MODEL_CONFIG.VISION_MODEL,
-			messages: [{
-				role: 'user',
-				content: [
-					{ type: "text", text: finalPrompt },
-					{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
-				]
-			}]
-		});
-		return response.choices[0].message.content;
-	} catch (error) {
-		throw error;
-	}
+	const base64Image = fs.readFileSync(filePath).toString('base64');
+	const finalPrompt = customPrompt || PROMPT;
+	const response = await localAI.chat.completions.create({
+		model: MODEL_CONFIG.VISION_MODEL,
+		messages: [{
+			role: 'user',
+			content: [
+				{ type: "text", text: finalPrompt },
+				{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
+			]
+		}]
+	});
+	return response.choices[0].message.content;
 }
 
 async function processPDF(filePath, customPrompt) {
@@ -92,7 +96,7 @@ async function processPDF(filePath, customPrompt) {
 	const finalPrompt = customPrompt || PROMPT;
 
 	if (data.text.trim().length < 50) {
-		console.log("PDF определен как скан. Запуск Python OCR...");
+		console.log("PDF определен как скан. Запуск OCR...");
 		return await processScannerPDF(filePath, localAI, MODEL_CONFIG.VISION_MODEL, finalPrompt);
 	}
 
@@ -108,35 +112,62 @@ async function processPDF(filePath, customPrompt) {
 }
 
 app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
+	console.log(`>>> [SERVER]: Получен запрос на анализ. Файл: ${req?.file?.originalname}`);
+
+	let analysisResult;
+	let mediaResults = [];
+	let formattedMedia = [];
+
 	try {
 		if (!req.file) {
+			console.error("!!! Ошибка: Файл не найден");
 			return res.status(400).json({ error: 'Файл не предоставлен' });
 		}
 
 		const { customPrompt } = req.body;
-		console.log(`Получен файл: ${req.file.originalname}, Кастомный промпт: ${customPrompt || 'Нет'}`);
-
 		const ext = path.extname(req.file.originalname).toLowerCase();
-		let analysisResult;
 
+		console.log(`[Шаг 1]: Запуск текстового анализа (${ext})...`);
 		if (ext === '.pdf') {
 			analysisResult = await processPDF(req.file.path, customPrompt);
 		} else {
 			analysisResult = await processImage(req.file.path, customPrompt);
 		}
+		console.log("[Шаг 1 завершен]");
+
+		await new Promise(resolve => setTimeout(resolve, 1500));
+
+		console.log("[Шаг 2]: Поиск и описание изображений...");
+		mediaResults = await processMedia(req.file.path, localAI, MODEL_CONFIG.VISION_MODEL);
+
+		if (mediaResults && Array.isArray(mediaResults)) {
+			formattedMedia = mediaResults
+				.filter(img => img && (img.path || img.url))
+				.map(img => {
+					const imgPath = img.path || img.url;
+					const relativePath = path.relative(path.resolve(__dirname, '..'), imgPath);
+					return {
+						url: `/${relativePath.replace(/\\/g, '/')}`,
+						description: img.description || "Описание отсутствует"
+					};
+				});
+		}
+
+		console.log(`[Шаг 2 завершен]. Найдено картинок: ${formattedMedia.length}`);
 
 		res.status(201).json({
 			status: 'success',
 			data: {
 				fileName: req.file.originalname,
 				analysis: analysisResult,
+				images: formattedMedia,
 				timestamp: new Date().toISOString(),
 				promptUsed: customPrompt || "Базовый промпт системы"
 			}
 		});
 
 	} catch (error) {
-		console.error("Analysis Error:", error);
+		console.error("!!! КРИТИЧЕСКАЯ ОШИБКА АНАЛИЗА:", error);
 		res.status(500).json({
 			error: 'Ошибка анализа',
 			details: error.message
@@ -145,9 +176,8 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 		if (req.file && fs.existsSync(req.file.path)) {
 			try {
 				fs.unlinkSync(req.file.path);
-			} catch (unlinkError) {
-				console.error("Ошибка при удалении файла:", unlinkError);
-			}
+				console.log("Временный файл документа удален.");
+			} catch (e) { }
 		}
 	}
 });
@@ -155,7 +185,6 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 app.post('/api/v1/export', async (req, res) => {
 	try {
 		const { format, data } = req.body;
-
 		if (!format || !data || !data.analysis) {
 			return res.status(400).json({ error: 'Недостаточно данных для экспорта' });
 		}
@@ -163,7 +192,7 @@ app.post('/api/v1/export', async (req, res) => {
 		const { outputPath, outputFileName } = await generateExport(format, data);
 
 		res.download(outputPath, outputFileName, (err) => {
-			if (!err) {
+			if (!err && fs.existsSync(outputPath)) {
 				fs.unlinkSync(outputPath);
 			}
 		});
@@ -175,7 +204,6 @@ app.post('/api/v1/export', async (req, res) => {
 app.listen(PORT, () => {
 	console.log(`\nGraduate AI запущен!`);
 	console.log(`Интерфейс: http://localhost:${PORT}`);
-	console.log('Режим: Локальный')
-	console.log(`VISION MODEL: ${MODEL_CONFIG.VISION_MODEL}
-TEXT MODEL: ${MODEL_CONFIG.TEXT_MODEL}`)
+	console.log(`VISION MODEL: ${MODEL_CONFIG.VISION_MODEL}`);
+	console.log(`TEXT MODEL: ${MODEL_CONFIG.TEXT_MODEL}`);
 });
