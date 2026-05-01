@@ -1,4 +1,4 @@
-import { Document, Packer, Paragraph, TextRun, ImageRun } from "docx";
+import { Document, Packer, Paragraph, TextRun, ImageRun, PageBreak } from "docx";
 import { jsPDF } from "jspdf";
 import fs from "fs";
 import path from "path";
@@ -26,16 +26,26 @@ export async function generateExport(format, data) {
 
 	switch (format) {
 		case 'txt':
-			let textContent = `ОТЧЕТ АНАЛИЗА\nДокумент: ${cleanText(fileName)}\nДата: ${timestamp}\n\n${cleanText(analysis)}`;
-			if (images && images.length > 0) {
-				textContent += `\n\nИЗВЛЕЧЕННЫЕ ИЗОБРАЖЕНИЯ:\n`;
-				// Шаг i += 2 пропускает "фон" (четные индексы 0, 2... берем, нечетные 1, 3... игнорим)
-				for (let i = 0; i < images.length; i += 2) {
-					const img = images[i];
-					textContent += `${Math.floor(i / 2) + 1}. Описание: ${cleanText(img.description)}\n`;
-				}
+			let textContent = `ОТЧЕТ АНАЛИЗА\n`;
+			textContent += `Документ: ${cleanText(fileName || 'Неизвестно')}\n`;
+			textContent += `Дата: ${timestamp || ''}\n`;
+			textContent += `------------------------------------------\n\n`;
+			textContent += `${cleanText(analysis || 'Анализ отсутствует')}\n`;
+
+			if (Array.isArray(images) && images.length > 0) {
+				textContent += `\n\nСПИСОК ИЗОБРАЖЕНИЙ (Файлы доступны в папке exports):\n`;
+				images.forEach((img, index) => {
+					if (img && img.description) {
+						textContent += `\n[Изображение ${index + 1}]\n`;
+						textContent += `Описание: ${cleanText(img.description)}\n`;
+						if (img.url) {
+							textContent += `Файл: ${path.basename(img.url)}\n`;
+						}
+					}
+				});
 			}
-			fs.writeFileSync(outputPath, textContent);
+
+			fs.writeFileSync(outputPath, textContent, 'utf8');
 			break;
 
 		case 'word':
@@ -54,12 +64,12 @@ export async function generateExport(format, data) {
 			];
 
 			if (images && images.length > 0) {
-				docChildren.push(new Paragraph({ text: "" }));
+				docChildren.push(new Paragraph({ children: [new PageBreak()] }));
 				docChildren.push(new Paragraph({
 					children: [new TextRun({ text: "ИЗВЛЕЧЕННЫЕ ИЗОБРАЖЕНИЯ:", bold: true, size: 28 })]
 				}));
 
-				for (let i = 0; i < images.length; i ++) {
+				for (let i = 0; i < images.length; i++) {
 					try {
 						const img = images[i];
 						const relativePath = img.url.startsWith('/') ? img.url.substring(1) : img.url;
@@ -85,7 +95,7 @@ export async function generateExport(format, data) {
 								children: [
 									new ImageRun({
 										data: imgBuffer,
-										transformation: { width: 500, height: 350 },
+										transformation: { width: 400, height: 400 },
 										type: imageType
 									})
 								]
@@ -111,20 +121,98 @@ export async function generateExport(format, data) {
 
 		case 'pdf':
 			const pdfDoc = new jsPDF();
-			const fontPath = path.join(process.cwd(), 'server', 'services', 'FONTS', 'Roboto-Regular.ttf');
+			const fontPath = path.join(process.cwd(), 'FONTS', 'Roboto-Regular.ttf');
 
 			if (fs.existsSync(fontPath)) {
 				const fontBase64 = fs.readFileSync(fontPath).toString('base64');
-				pdfDoc.addFileToVFS("MyFont.ttf", fontBase64);
-				pdfDoc.addFont("MyFont.ttf", "MyFont", "normal");
-				pdfDoc.setFont("MyFont");
+				pdfDoc.addFileToVFS("Roboto-Regular.ttf", fontBase64);
+				pdfDoc.addFont("Roboto-Regular.ttf", "Roboto", "normal");
+				pdfDoc.setFont("Roboto");
 			}
 
-			const headerText = `Graduate AI Report\nFile: ${cleanText(fileName)}\nDate: ${timestamp}\n\n`;
-			let fullContent = headerText + cleanText(analysis);
+			const margin = 10;
+			const pageWidth = 190;
+			let cursorY = 20;
 
-			const splitLines = pdfDoc.splitTextToSize(fullContent, 180);
-			pdfDoc.text(splitLines, 10, 20);
+			const renderText = (text, size = 12) => {
+				if (!text) return;
+
+				pdfDoc.setFont("Roboto");
+				pdfDoc.setFontSize(size);
+				const cleanStr = cleanText(text);
+				const lines = pdfDoc.splitTextToSize(cleanStr, pageWidth);
+
+				lines.forEach(line => {
+					if (cursorY > 280) {
+						pdfDoc.addPage();
+						pdfDoc.setFont("Roboto");
+						cursorY = 20;
+					}
+					pdfDoc.text(line, margin, cursorY);
+					cursorY += (size * 0.5) + 3;
+				});
+			};
+
+			renderText("Graduate AI Report", 16);
+			cursorY += 5;
+
+			if (fileName) renderText(`Файл: ${fileName}`, 10);
+			if (timestamp) renderText(`Дата: ${timestamp}`, 10);
+			cursorY += 10;
+
+			if (analysis) {
+				renderText(analysis, 12);
+				cursorY += 10;
+			} else {
+				renderText("Анализ документа не сформирован.", 12);
+				cursorY += 10;
+			}
+
+			if (Array.isArray(images) && images.length > 0) {
+				pdfDoc.addPage();
+				pdfDoc.setFont("Roboto");
+				cursorY = 20;
+				renderText(`ИЗВЛЕЧЕННЫЕ ИЗОБРАЖЕНИЯ:`);
+				for (let i = 0; i < images.length; i++) {
+					try {
+						const img = images[i];
+						if (!img || !img.url) continue;
+
+						const relativePath = img.url.startsWith('/') ? img.url.substring(1) : img.url;
+						const pathOptions = [
+							path.join(process.cwd(), relativePath),
+							path.join(process.cwd(), '..', relativePath)
+						];
+
+						let fullPath = null;
+						for (const opt of pathOptions) {
+							if (fs.existsSync(opt)) { fullPath = opt; break; }
+						}
+
+						if (fullPath) {
+							const imgBuffer = fs.readFileSync(fullPath);
+							const imgBase64 = imgBuffer.toString('base64');
+							const extension = path.extname(fullPath).toLowerCase().replace('.', '').replace('jpg', 'jpeg');
+
+							if (cursorY + 85 > 280) {
+								pdfDoc.addPage();
+								pdfDoc.setFont("Roboto");
+								cursorY = 20;
+							}
+
+							pdfDoc.addImage(imgBase64, extension.toUpperCase(), margin, cursorY, 100, 60);
+							cursorY += 68;
+
+							if (img.description) {
+								renderText(`Описание: ${img.description}`, 10);
+								cursorY += 5;
+							}
+						}
+					} catch (err) {
+						console.error(err);
+					}
+				}
+			}
 
 			const pdfBuffer = Buffer.from(pdfDoc.output('arraybuffer'));
 			fs.writeFileSync(outputPath, pdfBuffer);
