@@ -8,6 +8,7 @@ import multer from 'multer';
 import cors from 'cors';
 import pdf from "pdf-parse-new";
 
+import { generateExport } from './exportService.js';
 import { processScannerPDF } from './pdfService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -65,15 +66,16 @@ app.get('/', (req, res) => {
 	res.sendFile(path.resolve(__dirname, '../client/mainPage.html'));
 });
 
-async function processImage(filePath) {
+async function processImage(filePath, customPrompt) {
 	try {
 		const base64Image = fs.readFileSync(filePath).toString('base64');
+		const finalPrompt = customPrompt || PROMPT;
 		const response = await localAI.chat.completions.create({
 			model: MODEL_CONFIG.VISION_MODEL,
 			messages: [{
 				role: 'user',
 				content: [
-					{ type: "text", text: PROMPT },
+					{ type: "text", text: finalPrompt },
 					{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
 				]
 			}]
@@ -84,13 +86,14 @@ async function processImage(filePath) {
 	}
 }
 
-async function processPDF(filePath) {
+async function processPDF(filePath, customPrompt) {
 	const dataBuffer = fs.readFileSync(filePath);
 	const data = await pdf(dataBuffer);
+	const finalPrompt = customPrompt || PROMPT;
 
 	if (data.text.trim().length < 50) {
 		console.log("PDF определен как скан. Запуск Python OCR...");
-		return await processScannerPDF(filePath, localAI, MODEL_CONFIG.VISION_MODEL, PROMPT);
+		return await processScannerPDF(filePath, localAI, MODEL_CONFIG.VISION_MODEL, finalPrompt);
 	}
 
 	console.log("PDF текстовый. Прямая обработка...");
@@ -98,7 +101,7 @@ async function processPDF(filePath) {
 		model: MODEL_CONFIG.TEXT_MODEL,
 		messages: [{
 			role: 'user',
-			content: `${PROMPT}:\n${data.text}`
+			content: `${finalPrompt}:\n${data.text}`
 		}]
 	});
 	return response.choices[0].message.content;
@@ -106,26 +109,66 @@ async function processPDF(filePath) {
 
 app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
 	try {
-		if (!req.file) return res.status(400).json({ error: 'Файл не предоставлен' });
+		if (!req.file) {
+			return res.status(400).json({ error: 'Файл не предоставлен' });
+		}
+
+		const { customPrompt } = req.body;
+		console.log(`Получен файл: ${req.file.originalname}, Кастомный промпт: ${customPrompt || 'Нет'}`);
 
 		const ext = path.extname(req.file.originalname).toLowerCase();
-		let analysisText = (ext === '.pdf')
-			? await processPDF(req.file.path)
-			: await processImage(req.file.path);
+		let analysisResult;
+
+		if (ext === '.pdf') {
+			analysisResult = await processPDF(req.file.path, customPrompt);
+		} else {
+			analysisResult = await processImage(req.file.path, customPrompt);
+		}
 
 		res.status(201).json({
 			status: 'success',
 			data: {
 				fileName: req.file.originalname,
-				analysis: analysisText,
-				timestamp: new Date().toISOString()
+				analysis: analysisResult,
+				timestamp: new Date().toISOString(),
+				promptUsed: customPrompt || "Базовый промпт системы"
+			}
+		});
+
+	} catch (error) {
+		console.error("Analysis Error:", error);
+		res.status(500).json({
+			error: 'Ошибка анализа',
+			details: error.message
+		});
+	} finally {
+		if (req.file && fs.existsSync(req.file.path)) {
+			try {
+				fs.unlinkSync(req.file.path);
+			} catch (unlinkError) {
+				console.error("Ошибка при удалении файла:", unlinkError);
+			}
+		}
+	}
+});
+
+app.post('/api/v1/export', async (req, res) => {
+	try {
+		const { format, data } = req.body;
+
+		if (!format || !data || !data.analysis) {
+			return res.status(400).json({ error: 'Недостаточно данных для экспорта' });
+		}
+
+		const { outputPath, outputFileName } = await generateExport(format, data);
+
+		res.download(outputPath, outputFileName, (err) => {
+			if (!err) {
+				fs.unlinkSync(outputPath);
 			}
 		});
 	} catch (error) {
-		console.error("Analysis Error:", error);
-		res.status(500).json({ error: 'Ошибка анализа', details: error.message });
-	} finally {
-		if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+		res.status(500).json({ error: 'Export failed', details: error.message });
 	}
 });
 
