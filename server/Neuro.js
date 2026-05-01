@@ -31,9 +31,10 @@ if (fs.existsSync(extractedDir)) {
 fs.mkdirSync(extractedDir, { recursive: true });
 
 const MODEL_CONFIG = {
-	VISION_MODEL: 'llava',
-	TEXT_MODEL: 'llama3',
-	ANALYZE_INTERFACE: '/api/v1/analyze'
+	VISION_MODEL: 'moondream',
+	TEXT_MODEL: 'gemma',
+	ANALYZE_INTERFACE: '/api/v1/analyze',
+	EXPORT_INTERFACE: '/api/v1/export'
 }
 
 const localAI = new OpenAI({
@@ -146,9 +147,12 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 				.map(img => {
 					const imgPath = img.path || img.url;
 					const relativePath = path.relative(path.resolve(__dirname, '..'), imgPath);
+					console.log(`width: ${img.width || 0}\nheight: ${img.height || 0}`)
 					return {
 						url: `/${relativePath.replace(/\\/g, '/')}`,
-						description: img.description || "Описание отсутствует"
+						description: img.description || "Описание отсутствует",
+						width: img.width || 0,
+						height: img.height || 0
 					};
 				});
 		}
@@ -182,7 +186,7 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 	}
 });
 
-app.post('/api/v1/export', async (req, res) => {
+app.post(MODEL_CONFIG.EXPORT_INTERFACE, async (req, res) => {
 	try {
 		const { format, data } = req.body;
 		if (!format || !data || !data.analysis) {

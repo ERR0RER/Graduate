@@ -71,7 +71,7 @@ async function handleUpload(file) {
 
 		if (currentImages.length > 0 && imagesContainer) {
 			const header = document.createElement('h4');
-			header.textContent = "Обнаруженные изображения (без фона):";
+			header.textContent = "Обнаруженные изображения:";
 			header.style.cssText = 'margin-top: 30px; margin-bottom: 15px; color: #1e293b; border-top: 1px solid #e2e8f0; padding-top: 20px;';
 			imagesContainer.appendChild(header);
 

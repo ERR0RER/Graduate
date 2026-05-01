@@ -91,15 +91,32 @@ export async function generateExport(format, data) {
 							const extension = path.extname(fullPath).toLowerCase().replace('.', '');
 							const imageType = extension === 'png' ? 'png' : 'jpg';
 
+							const originalWidth = img.width || 400;
+							const originalHeight = img.height || 400;
+							const ratio = originalWidth / originalHeight;
+
+							const maxWidth = 600;
+							let targetWidth = originalWidth;
+							let targetHeight = originalHeight;
+
+							if (targetWidth > maxWidth) {
+								targetWidth = maxWidth;
+								targetHeight = maxWidth / ratio;
+							}
+
 							docChildren.push(new Paragraph({
 								children: [
 									new ImageRun({
 										data: imgBuffer,
-										transformation: { width: 400, height: 400 },
+										transformation: {
+											width: targetWidth,
+											height: targetHeight
+										},
 										type: imageType
 									})
 								]
 							}));
+
 							docChildren.push(new Paragraph({
 								children: [new TextRun({ text: `Описание: ${cleanText(img.description)}`, italic: true, size: 20 })]
 							}));
@@ -136,7 +153,6 @@ export async function generateExport(format, data) {
 
 			const renderText = (text, size = 12) => {
 				if (!text) return;
-
 				pdfDoc.setFont("Roboto");
 				pdfDoc.setFontSize(size);
 				const cleanStr = cleanText(text);
@@ -173,6 +189,7 @@ export async function generateExport(format, data) {
 				pdfDoc.setFont("Roboto");
 				cursorY = 20;
 				renderText(`ИЗВЛЕЧЕННЫЕ ИЗОБРАЖЕНИЯ:`);
+
 				for (let i = 0; i < images.length; i++) {
 					try {
 						const img = images[i];
@@ -194,14 +211,27 @@ export async function generateExport(format, data) {
 							const imgBase64 = imgBuffer.toString('base64');
 							const extension = path.extname(fullPath).toLowerCase().replace('.', '').replace('jpg', 'jpeg');
 
-							if (cursorY + 85 > 280) {
+							const originalWidth = img.width || 100;
+							const originalHeight = img.height || 60;
+							const ratio = originalWidth / originalHeight;
+
+							const maxPdfWidth = 140;
+							let displayWidth = originalWidth;
+							let displayHeight = originalHeight;
+
+							if (displayWidth > maxPdfWidth) {
+								displayWidth = maxPdfWidth;
+								displayHeight = maxPdfWidth / ratio;
+							}
+
+							if (cursorY + displayHeight > 270) {
 								pdfDoc.addPage();
 								pdfDoc.setFont("Roboto");
 								cursorY = 20;
 							}
 
-							pdfDoc.addImage(imgBase64, extension.toUpperCase(), margin, cursorY, 100, 60);
-							cursorY += 68;
+							pdfDoc.addImage(imgBase64, extension.toUpperCase(), margin, cursorY, displayWidth, displayHeight);
+							cursorY += displayHeight + 5;
 
 							if (img.description) {
 								renderText(`Описание: ${img.description}`, 10);
