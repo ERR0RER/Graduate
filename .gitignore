@@ -141,4 +141,10 @@ vite.config.ts.timestamp-*
 #Image/pdf
 *.pdf
 *.png
+*.docx
 
+uploads
+exports
+
+uploads/*.pdf
+exports/*.png
