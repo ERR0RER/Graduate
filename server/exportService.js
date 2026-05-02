@@ -7,6 +7,8 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+
+
 const cleanText = (text) => {
 	if (!text) return "";
 	return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, "");
@@ -15,7 +17,7 @@ const cleanText = (text) => {
 export async function generateExport(format, data) {
 	const { analysis, fileName, timestamp, images } = data;
 
-	const exportDir = path.resolve(process.cwd(), 'exports');
+	const exportDir = path.resolve(__dirname, '../exports');
 	if (!fs.existsSync(exportDir)) {
 		fs.mkdirSync(exportDir, { recursive: true });
 	}

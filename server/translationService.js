@@ -1,4 +1,5 @@
 import { Ollama } from 'ollama';
+import { DOCUMENT_PROMPTS } from './prompts.js'
 
 const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
 
@@ -11,7 +12,7 @@ export async function translateDescription(text, modelName) {
 			messages: [
 				{
 					role: 'system',
-					content: 'Ты — профессиональный переводчик технических документов. Переведи описание изображения с английского на русский язык. Сохраняй терминологию и официально-деловой стиль. Выдавай ТОЛЬКО перевод без лишних фраз.'
+					content: DOCUMENT_PROMPTS.PROFESSIONAL_TRANSLATOR
 				},
 				{
 					role: 'user',

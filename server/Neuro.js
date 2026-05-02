@@ -7,10 +7,14 @@ import express from 'express';
 import multer from 'multer';
 import cors from 'cors';
 import pdf from "pdf-parse-new";
+import mammoth from 'mammoth';
 
+import { validateUpload } from './Middleware/middleware.js';
 import { processMedia } from './imageExtractionService.js';
 import { generateExport } from './exportService.js';
-import { processScannerPDF } from './pdfService.js';
+import { processDocx, processImage, processPDF } from './utils.js';
+
+import { DOCUMENT_PROMPTS } from './prompts.js'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,65 +58,15 @@ app.use(express.json());
 app.use(express.static(path.resolve(__dirname, '../client')));
 app.use('/uploads', express.static(uploadDir));
 
-const PROMPT = `Ты — экспертный аналитик документов. Твоя задача: провести объективный анализ предоставленного изображения. 
-
-ИНСТРУКЦИИ:
-1. Пиши СТРОГО на русском языке.
-2. Если данных для какого-то пункта нет в тексте, пиши "Не указано", не придумывай информацию.
-3. Соблюдай структуру ответа.
-
-СТРУКТУРА АНАЛИЗА:
-- ТИП ДОКУМЕНТА: (например, Постановление, Договор, Справка, Заявление).
-- ПРЕДМЕТ: (кратко, о чем этот документ).
-- ОСНОВНЫЕ РЕКВИЗИТЫ: (дата, номер, город/место издания).
-- УЧАСТНИКИ: (организации, должностные лица или граждане, упомянутые в тексте).
-- КЛЮЧЕВОЕ СОДЕРЖАНИЕ: (краткий пересказ сути документа в 3-5 предложениях).
-- ЗНАЧИМЫЕ ПОКАЗАТЕЛИ: (суммы, сроки, коэффициенты или иные численные данные, если они есть).
-
-ВНИМАНИЕ: Не используй Markdown-разметку (решетки, звездочки). Только текст.`;
-
 app.get('/', (req, res) => {
 	res.sendFile(path.resolve(__dirname, '../client/mainPage.html'));
 });
 
-async function processImage(filePath, customPrompt) {
-	const base64Image = fs.readFileSync(filePath).toString('base64');
-	const finalPrompt = customPrompt || PROMPT;
-	const response = await localAI.chat.completions.create({
-		model: MODEL_CONFIG.VISION_MODEL,
-		messages: [{
-			role: 'user',
-			content: [
-				{ type: "text", text: finalPrompt },
-				{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
-			]
-		}]
-	});
-	return response.choices[0].message.content;
-}
-
-async function processPDF(filePath, customPrompt) {
-	const dataBuffer = fs.readFileSync(filePath);
-	const data = await pdf(dataBuffer);
-	const finalPrompt = customPrompt || PROMPT;
-
-	if (data.text.trim().length < 50) {
-		console.log("PDF определен как скан. Запуск OCR...");
-		return await processScannerPDF(filePath, localAI, MODEL_CONFIG.VISION_MODEL, finalPrompt);
-	}
-
-	console.log("PDF текстовый. Прямая обработка...");
-	const response = await localAI.chat.completions.create({
-		model: MODEL_CONFIG.TEXT_MODEL,
-		messages: [{
-			role: 'user',
-			content: `${finalPrompt}:\n${data.text}`
-		}]
-	});
-	return response.choices[0].message.content;
-}
-
-app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res) => {
+app.post(MODEL_CONFIG.ANALYZE_INTERFACE,
+	upload.single('file'),
+	validateUpload,
+	async (req, res)=> {
+	const startTime = Date.now();
 	console.log(`>>> [SERVER]: Получен запрос на анализ. Файл: ${req?.file?.originalname}`);
 
 	let analysisResult;
@@ -120,19 +74,37 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 	let formattedMedia = [];
 
 	try {
-		if (!req.file) {
-			console.error("!!! Ошибка: Файл не найден");
-			return res.status(400).json({ error: 'Файл не предоставлен' });
-		}
-
 		const { customPrompt } = req.body;
+
+		const activePrompt = (customPrompt && customPrompt.trim().length > 2)
+			? customPrompt.trim()
+			: DOCUMENT_PROMPTS.DEFAULT_ANALYST;
+
 		const ext = path.extname(req.file.originalname).toLowerCase();
 
 		console.log(`[Шаг 1]: Запуск текстового анализа (${ext})...`);
 		if (ext === '.pdf') {
-			analysisResult = await processPDF(req.file.path, customPrompt);
-		} else {
-			analysisResult = await processImage(req.file.path, customPrompt);
+			analysisResult = await processPDF(
+				req.file.path,
+				activePrompt,
+				MODEL_CONFIG.TEXT_MODEL,
+				MODEL_CONFIG.VISION_MODEL,
+				localAI,
+			);
+		} else if (ext === '.docx') {
+			analysisResult = await processDocx(
+				req.file.path,
+				activePrompt,
+				MODEL_CONFIG.TEXT_MODEL,
+				localAI,
+			);
+		} else if (['.jpg', '.jpeg', '.png'].includes(ext)) {
+			analysisResult = await processImage(
+				req.file.path,
+				activePrompt,
+				MODEL_CONFIG.VISION_MODEL,
+				localAI,
+			);
 		}
 		console.log("[Шаг 1 завершен]");
 
@@ -166,12 +138,17 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 				analysis: analysisResult,
 				images: formattedMedia,
 				timestamp: new Date().toISOString(),
-				promptUsed: customPrompt || "Базовый промпт системы"
+				promptUsed: customPrompt || DOCUMENT_PROMPTS.DEFAULT_ANALYST
+			},
+			error: null,
+			meta: {
+				duration: ((Date.now() - startTime) / 1000).toFixed(2) + "s",
+				model: MODEL_CONFIG.TEXT_MODEL
 			}
 		});
 
 	} catch (error) {
-		console.error("!!! КРИТИЧЕСКАЯ ОШИБКА АНАЛИЗА:", error);
+		console.error("[!] КРИТИЧЕСКАЯ ОШИБКА АНАЛИЗА:", error);
 		res.status(500).json({
 			error: 'Ошибка анализа',
 			details: error.message
@@ -181,7 +158,9 @@ app.post(MODEL_CONFIG.ANALYZE_INTERFACE, upload.single('file'), async (req, res)
 			try {
 				fs.unlinkSync(req.file.path);
 				console.log("Временный файл документа удален.");
-			} catch (e) { }
+			} catch (e) {
+				console.error('Ошибка при удалении:' + e)
+			}
 		}
 	}
 });

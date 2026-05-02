@@ -31,8 +31,14 @@ export async function processMedia(filePath, aiInstance, modelName) {
 	for (let i = 0; i < imagePaths.length; i += 2) {
 		const imgPath = imagePaths[i];
 
+		console.log(`[Запрос ${i + 1}/${imagePaths.length}] Обработка файла: ${path.basename(imgPath)}`);
+
 		try {
+			await new Promise(resolve => setTimeout(resolve, 3000));
+
 			let description = await describeImage(imgPath, aiInstance, modelName);
+
+			await new Promise(resolve => setTimeout(resolve, 1500));
 
 			description = await translateDescription(description, 'gemma');
 
@@ -109,14 +115,19 @@ async function describeImage(imagePath, aiInstance, modelName) {
 			content: [
 				{
 					type: "text",
-					text: "Что на этом изображении из документа? (Печать, подпись, фото, схема). Опиши суть очень кратко на РУССКОМ языке."
+					text: "Это скриншот из официального документа. Внимательно проанализируй текст и структуру. Что это: таблица, чек, печать или график? Перечисли ключевые слова, которые видишь (даты, суммы, названия организаций)."
 				},
 				{
 					type: "image_url",
 					image_url: { url: `data:image/jpeg;base64,${base64Image}` }
 				}
 			]
-		}]
+		}],
+		options: {
+			num_ctx: 2048,
+			temperature: 0.1,
+			top_p: 0.1
+		}
 	});
 	return response.choices[0].message.content;
 }
