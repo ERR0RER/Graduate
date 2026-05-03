@@ -1,7 +1,7 @@
 import fs from 'fs';
 import mammoth from 'mammoth';
 import pdf from 'pdf-parse-new';
-import { processScannerPDF } from './pdfService.js';
+import { processScannerPDF } from './Services/pdfService.js'
 
 /**
  * @param {string} filePath - Путь до файла
@@ -29,7 +29,6 @@ export async function processDocx(
 	});
 	return response.choices[0].message.content;
 }
-
 
 /**
  * @param {string} filePath - Путь до файла

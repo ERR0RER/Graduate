@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename);
 
 export async function processMedia(filePath, aiInstance, modelName) {
 	const ext = path.extname(filePath).toLowerCase();
-	const extractedDir = path.resolve(__dirname, '../uploads/extracted');
+	const extractedDir = path.resolve(__dirname, '../../uploads/extracted');
 
 	if (!fs.existsSync(extractedDir)) {
 		fs.mkdirSync(extractedDir, { recursive: true });
@@ -28,7 +28,7 @@ export async function processMedia(filePath, aiInstance, modelName) {
 
 	const results = [];
 
-	for (let i = 0; i < imagePaths.length; i += 2) {
+	for (let i = 0; i < imagePaths.length; i ++ ) {
 		const imgPath = imagePaths[i];
 
 		console.log(`[Запрос ${i + 1}/${imagePaths.length}] Обработка файла: ${path.basename(imgPath)}`);
@@ -68,7 +68,7 @@ function extractFromPDF(filePath, extractedDir) {
 		const sessionDir = path.join(extractedDir, `pdf_${Date.now()}`);
 		if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
-		const scriptPath = path.resolve(__dirname, 'converter.py');
+		const scriptPath = path.resolve(__dirname, '../Scripts/converter.py');
 		const pythonProcess = spawn('python', [scriptPath, filePath, sessionDir]);
 
 		pythonProcess.on('close', (code) => {

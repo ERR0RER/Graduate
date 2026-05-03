@@ -56,6 +56,19 @@ def extract_images_to_folder(pdf_path, output_folder):
     except Exception as e:
         print(f"PYTHON_ERROR: {str(e)}", file=sys.stderr)
 
+def extract_text_by_pages(pdf_path):
+    try:
+        doc = fitz.open(pdf_path)
+        for page_num in range(len(doc)):
+            page = doc.load_page(page_num)
+            text = page.get_text("text")
+            print(f"---TEXT_PAGE_START---{page_num + 1}")
+            print(text)
+            print("---TEXT_PAGE_END---")
+            sys.stdout.flush()
+    except Exception as e:
+        print(f"PYTHON_ERROR: {str(e)}", file=sys.stderr)
+
 if __name__ == "__main__":
     if len(sys.argv) > 2:
         extract_images_to_folder(sys.argv[1], sys.argv[2])

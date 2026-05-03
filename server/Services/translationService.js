@@ -1,5 +1,5 @@
 import { Ollama } from 'ollama';
-import { DOCUMENT_PROMPTS } from './prompts.js'
+import { DOCUMENT_PROMPTS } from '../Config/prompts.js'
 
 const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
 
