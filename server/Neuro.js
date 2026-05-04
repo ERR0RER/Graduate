@@ -4,6 +4,8 @@ import path from 'path';
 import { fileURLToPath } from "url";
 import analyzeRoutes from './Routes/analyzeRoutes.js';
 
+import { MODEL_CONFIG } from './Config/aiConfig.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -23,6 +25,7 @@ app.get('/', (req, res) => {
 
 app.listen(PORT, () => {
 	console.log(`\nGraduate AI запущен на http://localhost:${PORT}
-
-		`);
+Text model: ${MODEL_CONFIG.TEXT_MODEL}
+Vision model: ${MODEL_CONFIG.VISION_MODEL}
+`);
 });
