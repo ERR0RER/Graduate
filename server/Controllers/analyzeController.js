@@ -5,6 +5,7 @@ import { generateExport } from '../Services/exportService.js';
 import { processDocx, processImage, processPDF } from '../utils.js';
 import { DOCUMENT_PROMPTS } from '../Config/prompts.js';
 import { localAI, MODEL_CONFIG } from '../Config/aiConfig.js';
+import { translateDescription } from '../Services/translationService.js';
 
 export const analyzeFile = async (req, res) => {
 	const startTime = Date.now();
@@ -14,6 +15,7 @@ export const analyzeFile = async (req, res) => {
 	console.log(`>>> [SERVER]: Получен запрос на анализ. Файл: ${req?.file?.originalname}`);
 
 	let analysisResult;
+	let clearedАnalysisResult;
 	let mediaResults = [];
 	let formattedMedia = [];
 
@@ -51,6 +53,9 @@ export const analyzeFile = async (req, res) => {
 				localAI
 			);
 		}
+
+		clearedАnalysisResult = analysisResult.replace(/[*#]/g, '');
+
 		console.log("[Шаг 1 завершен]");
 
 		await new Promise(resolve => setTimeout(resolve, 1500));
@@ -80,7 +85,7 @@ export const analyzeFile = async (req, res) => {
 			status: 'success',
 			data: {
 				fileName: req.file.originalname,
-				analysis: analysisResult,
+				analysis: await translateDescription(clearedАnalysisResult, 'gemma'),
 				images: formattedMedia,
 				timestamp: new Date().toISOString(),
 				promptUsed: activePrompt
