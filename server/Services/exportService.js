@@ -17,7 +17,7 @@ const cleanText = (text) => {
 export async function generateExport(format, data) {
 	const { analysis, fileName, timestamp, images } = data;
 
-	const exportDir = path.resolve(__dirname, '../exports');
+	const exportDir = path.resolve(__dirname, '../../exports');
 	if (!fs.existsSync(exportDir)) {
 		fs.mkdirSync(exportDir, { recursive: true });
 	}
