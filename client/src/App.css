@@ -3,6 +3,9 @@
 	--bg: #f8fafc;
 	--card: #ffffff;
 	--text: #1e293b;
+	width: 100%;
+	display: flex;
+	justify-content: center;
 }
 
 body {
@@ -14,16 +17,28 @@ body {
 	justify-content: center;
 	align-items: center;
 	min-height: 100vh;
+	width: 100vw; 
+	box-sizing: border-box;
+}
+
+html, body, #root {
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 }
 
 .container {
-	width: 90%;
+	width: 95%;
 	max-width: 800px;
 	background: var(--card);
 	padding: 2rem;
 	border-radius: 20px;
 	box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
 	text-align: center;
+	margin: 20px;
 }
 
 header h1 {
@@ -149,7 +164,7 @@ input[type="checkbox"]#prompt {
 	accent-color: var(--primary);
 }
 
-#prompt-area {
+.prompt-area {
 	width: 100%;
 	min-height: 120px;
 	padding: 12px;
@@ -164,7 +179,7 @@ input[type="checkbox"]#prompt {
 	box-sizing: border-box;
 }
 
-#prompt-area:focus {
+.prompt-area:focus {
 	border-color: var(--primary);
 	box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
 }
@@ -226,7 +241,7 @@ input[type="checkbox"]#prompt {
 .export-container {
 	position: relative;
 	display: inline-block;
-	width: fit-content;
+	width: auto;
 }
 
 .export-menu {
@@ -234,6 +249,7 @@ input[type="checkbox"]#prompt {
 	position: absolute;
 	top: calc(100% + 5px);
 	left: 0;
+	min-width: 160px;
 	width: 100%;
 	background: white;
 	border-radius: 8px;
@@ -276,4 +292,33 @@ input[type="checkbox"]#prompt {
 
 .export-menu.hidden {
 	display: none !important;
+}
+
+.images-container {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 15px;
+	margin: 20px 0;
+}
+
+.image-item-result {
+	background: #fff;
+	padding: 10px;
+	border-radius: 12px;
+	border: 1px solid #e2e8f0;
+	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.image-item-result img {
+	width: 100%;
+	height: auto;
+	border-radius: 8px;
+	margin-bottom: 8px;
+}
+
+.image-item-result p {
+	font-size: 0.85rem;
+	color: #64748b;
+	margin: 0;
+	line-height: 1.4;
 }
