@@ -2,7 +2,8 @@ import express from 'express';
 import multer from 'multer';
 import path from 'path';
 import { fileURLToPath } from "url";
-import { analyzeFile, exportFile } from '../Controllers/analyzeController.js';
+import { myContainer } from '../Config/container.js';
+import { TYPES } from '../Config/types.js';
 import { validateUpload } from '../Middleware/middleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -17,7 +18,9 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
-router.post('/analyze', upload.single('file'), validateUpload, analyzeFile);
-router.post('/export', exportFile);
+const controller = myContainer.get(TYPES.AnalyzeController);
+
+router.post('/analyze', upload.single('file'), validateUpload, controller.analyzeFile.bind(controller));
+router.post('/export', controller.exportFile.bind(controller));
 
 export default router;

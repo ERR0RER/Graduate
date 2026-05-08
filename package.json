@@ -16,6 +16,7 @@
     "express": "^5.2.1",
     "groq-sdk": "^0.37.0",
     "image-size": "^2.0.2",
+    "inversify": "^8.1.0",
     "jspdf": "^4.2.1",
     "mammoth": "^1.12.0",
     "multer": "^2.0.2",
@@ -25,6 +26,7 @@
     "pdf-parse-new": "^2.0.0",
     "pdf2pic": "^3.2.0",
     "pdfjs-dist": "^5.4.530",
-    "pdfkit": "^0.18.0"
+    "pdfkit": "^0.18.0",
+    "reflect-metadata": "^0.2.2"
   }
 }
