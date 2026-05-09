@@ -1,5 +1,6 @@
 export const TYPES = {
-	PdfService: Symbol.for("PdfService"),
+	PdfService: Symbol.for("pdfService"),
 	NeuroService: Symbol.for("NeuroService"),
-	AnalyzeController: Symbol.for("AnalyzeController")
+	AnalyzeController: Symbol.for("analyzeController"),
+	VectorService: Symbol.for("vectorService"),
 };
