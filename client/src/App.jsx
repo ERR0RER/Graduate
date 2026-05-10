@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DOCUMENT_PROMPTS } from './config/config'
 import './App.css';
 
 function App() {
@@ -28,7 +29,7 @@ function App() {
 		}
 
 		try {
-			const response = await fetch('/api/v1/analyze', {
+			const response = await fetch('http://localhost:3000/api/v1/analyze', {
 				method: 'POST',
 				body: formData,
 			});
@@ -47,7 +48,7 @@ function App() {
 		const currentAnalysis = analysisDiv ? analysisDiv.innerText : result.analysis;
 
 		try {
-			const response = await fetch('/api/v1/export', {
+			const response = await fetch('http://localhost:3000/api/v1/export', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -86,7 +87,7 @@ function App() {
 				<p>Загрузите документ для интеллектуального анализа</p>
 
 				<div className="prompt-settings">
-					<label className="prompt-label-wrapper">
+					<label className="prompt-label-wrapper" title={DOCUMENT_PROMPTS.DEFAULT_ANALYST}>
 						<span>Использовать базовый промпт?</span>
 						<input
 							type="checkbox"
