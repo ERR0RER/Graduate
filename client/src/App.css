@@ -17,11 +17,13 @@ body {
 	justify-content: center;
 	align-items: center;
 	min-height: 100vh;
-	width: 100vw; 
+	width: 100vw;
 	box-sizing: border-box;
 }
 
-html, body, #root {
+html,
+body,
+#root {
 	width: 100%;
 	margin: 0;
 	padding: 0;
@@ -89,6 +91,7 @@ header h1 span {
 
 .spinner {
 	user-select: none;
+	caret-color: transparent;
 	width: 40px;
 	height: 40px;
 	border: 4px solid #f3f3f3;
@@ -324,4 +327,75 @@ input[type="checkbox"]#prompt {
 	color: #64748b;
 	margin: 0;
 	line-height: 1.4;
+}
+
+.upload-container {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+	width: 100%;
+}
+.upload-section {
+	width: 100%;
+}
+.preview-container h3 {
+	font-size: 1.1rem;
+	color: #444;
+	margin-bottom: 15px;
+	font-weight: 600;
+}
+
+.preview-media {
+	display: block;
+	max-width: 100%;
+	width: 80%;
+	height: 400px;
+	max-height: 600px;
+	margin: 0 auto 20px auto;
+	border-radius: 12px;
+	box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+	border: 1px solid #e0e0e0;
+	background-color: #f9f9f9;
+}
+
+.preview-container {
+	animation: fadeIn 0.4s ease-out;
+	width: 100%;
+	text-align: center;
+}
+
+@keyframes fadeIn {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.btn-main {
+	background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%);
+	color: white;
+	padding: 12px 24px;
+	font-size: 1rem;
+	font-weight: 600;
+	border: none;
+	border-radius: 8px;
+	cursor: pointer;
+	transition: all 0.3s ease;
+	box-shadow: 0 4px 6px rgba(53, 122, 189, 0.2);
+}
+
+.btn-main:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 6px 12px rgba(53, 122, 189, 0.3);
+	filter: brightness(1.1);
+}
+
+.btn-main:active {
+	transform: translateY(0);
 }

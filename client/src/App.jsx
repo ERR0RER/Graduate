@@ -4,6 +4,7 @@ import './App.css';
 
 function App() {
 	const [file, setFile] = useState(null);
+	const [previewUrl, setPreviewUrl] = useState(null);
 	const [isBasePrompt, setIsBasePrompt] = useState(true);
 	const [customPrompt, setCustomPrompt] = useState('');
 	const [loading, setLoading] = useState(false);
@@ -14,16 +15,18 @@ function App() {
 		const selected = e.target.files[0];
 		if (selected) {
 			setFile(selected);
-			handleUpload(selected);
+			setPreviewUrl(URL.createObjectURL(selected));
 		}
 	};
 
-	const handleUpload = async (targetFile) => {
+	const handleUpload = async () => {
+		if (!file) return; 
+
 		setLoading(true);
 		setResult(null);
 
 		const formData = new FormData();
-		formData.append('file', targetFile);
+		formData.append('file', file);
 		if (!isBasePrompt && customPrompt) {
 			formData.append('customPrompt', customPrompt);
 		}
@@ -107,12 +110,29 @@ function App() {
 			</header>
 
 			{!result && !loading && (
-				<div className="upload-section">
-					<label className="drop-zone">
-						<div className="icon">📁</div>
-						<span>Перетащите файл или кликните</span>
-						<input type="file" onChange={handleFileChange} hidden />
-					</label>
+				<div className="upload-container">
+					<div className="upload-section">
+						<label className="drop-zone">
+							<div className="icon">📁</div>
+							<span>{file ? `Выбран: ${file.name}` : "Перетащите файл или кликните"}</span>
+							<input type="file" onChange={handleFileChange} hidden />
+						</label>
+					</div>
+
+					{previewUrl && (
+						<div className="preview-container">
+							<h3>Предпросмотр:</h3>
+							{file.type.startsWith('image/') ? (
+								<img src={previewUrl} alt="Preview" className="preview-media" />
+							) : (
+								<embed src={previewUrl} type="application/pdf" className="preview-media" />
+							)}
+
+							<button className="btn-action btn-main" onClick={handleUpload}>
+								Начать анализ документа
+							</button>
+						</div>
+					)}
 				</div>
 			)}
 

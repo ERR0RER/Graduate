@@ -1,0 +1,48 @@
+name: graduate_ai
+
+services:
+
+  ollama-service:
+    image: ollama/ollama:latest
+    container_name: ollama_service
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - graduate-network
+
+  api-server:
+    build: 
+      context: ./server
+    container_name: graduate_api
+    volumes:
+      - ./server/uploads:/app/uploads
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - OLLAMA_HOST=http://ollama-service:11434
+      - NODE_ENV=production
+    depends_on:
+      - ollama-service
+    networks:
+      - graduate-network
+
+  frontend:
+    build:
+      context: ./client
+    container_name: graduate_client
+    ports:
+      - "80:80"
+    depends_on:
+      - api-server
+    networks:
+      - graduate-network
+
+networks:
+  graduate-network:
+    driver: bridge
+
+volumes:
+  ollama_data:

@@ -1,4 +1,3 @@
-// middleware/fileValidator.js
 import path from 'path';
 
 export const validateUpload = (req, res, next) => {
