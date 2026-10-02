@@ -149,3 +149,4 @@ clientOLD
 
 uploads/*.pdf
 exports/*.png
+!MyGraduate.docx
