@@ -14,9 +14,23 @@ const uploadDir = path.resolve(__dirname, '../../uploads');
 
 const storage = multer.diskStorage({
 	destination: (req, file, cb) => cb(null, uploadDir),
-	filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname))
+	filename: (req, file, cb) => cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${path.extname(file.originalname).toLowerCase()}`)
 });
-const upload = multer({ storage });
+const allowedTypes = new Map([
+	['.pdf', ['application/pdf']],
+	['.docx', ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/octet-stream']],
+	['.jpg', ['image/jpeg']], ['.jpeg', ['image/jpeg']], ['.png', ['image/png']]
+]);
+const upload = multer({
+	storage,
+	limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 10, fieldSize: 256 * 1024 },
+	fileFilter: (req, file, cb) => {
+		const ext = path.extname(file.originalname || '').toLowerCase();
+		const mimeTypes = allowedTypes.get(ext);
+		if (!mimeTypes || !mimeTypes.includes(file.mimetype)) return cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'file'));
+		cb(null, true);
+	}
+});
 
 const controller = myContainer.get(TYPES.AnalyzeController);
 

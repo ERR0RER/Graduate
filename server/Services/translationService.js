@@ -22,7 +22,9 @@ export async function translateDescription(text, modelName) {
 			stream: false
 		});
 
-		return response.message.content.trim();
+		const content = response?.message?.content;
+		if (typeof content !== 'string' || !content.trim()) throw new Error('Модель перевода вернула пустой ответ');
+		return content.trim();
 	} catch (error) {
 		console.error("Ошибка перевода:", error);
 		return text;

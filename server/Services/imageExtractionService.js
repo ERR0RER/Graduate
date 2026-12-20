@@ -7,6 +7,9 @@ import sizeOf from 'image-size';
 
 import { translateDescription } from './translationService.js';
 
+const MAX_EXTRACTED_IMAGES = 100;
+const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -17,6 +20,7 @@ export async function processMedia(filePath, aiInstance, modelName) {
 	if (!fs.existsSync(extractedDir)) {
 		fs.mkdirSync(extractedDir, { recursive: true });
 	}
+	cleanupOldSessions(extractedDir);
 
 	let imagePaths = [];
 
@@ -28,24 +32,20 @@ export async function processMedia(filePath, aiInstance, modelName) {
 
 	const results = [];
 
-	for (let i = 0; i < imagePaths.length; i ++ ) {
+	for (let i = 0; i < Math.min(imagePaths.length, MAX_EXTRACTED_IMAGES); i ++ ) {
 		const imgPath = imagePaths[i];
 
 		console.log(`[Запрос ${i + 1}/${imagePaths.length}] Обработка файла: ${path.basename(imgPath)}`);
 
 		try {
-			await new Promise(resolve => setTimeout(resolve, 3000));
-
 			let description = await describeImage(imgPath, aiInstance, modelName);
-
-			await new Promise(resolve => setTimeout(resolve, 1500));
 
 			description = await translateDescription(description, 'gemma');
 
 			const imgBuffer = fs.readFileSync(imgPath);
 			const dimensions = sizeOf(imgBuffer);
 
-			const relativePath = imgPath.split('uploads').pop().replace(/\\/g, '/');
+			const relativePath = path.relative(path.resolve(__dirname, '../../uploads'), imgPath).replace(/\\/g, '/');
 			const imageUrl = `/uploads${relativePath}`;
 
 			results.push({
@@ -63,18 +63,28 @@ export async function processMedia(filePath, aiInstance, modelName) {
 	return results;
 }
 
+function cleanupOldSessions(rootDir) {
+	for (const entry of fs.readdirSync(rootDir, { withFileTypes: true })) {
+		if (!entry.isDirectory()) continue;
+		const fullPath = path.join(rootDir, entry.name);
+		try {
+			if (Date.now() - fs.statSync(fullPath).mtimeMs > SESSION_MAX_AGE_MS) fs.rmSync(fullPath, { recursive: true, force: true });
+		} catch (error) { console.warn(`Не удалось очистить ${fullPath}: ${error.message}`); }
+	}
+}
+
 function extractFromPDF(filePath, extractedDir) {
 	return new Promise((resolve, reject) => {
 		const sessionDir = path.join(extractedDir, `pdf_${Date.now()}`);
 		if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
 		const scriptPath = path.resolve(__dirname, '../Scripts/converter.py');
-		const pythonProcess = spawn('python', [scriptPath, filePath, sessionDir]);
+		const pythonProcess = spawn(process.platform === 'win32' ? 'python' : 'python3', [scriptPath, filePath, sessionDir]);
 
 		pythonProcess.on('close', (code) => {
 			if (code !== 0) return reject(new Error('PDF extraction failed'));
 
-			const files = fs.readdirSync(sessionDir);
+			const files = fs.readdirSync(sessionDir).slice(0, MAX_EXTRACTED_IMAGES);
 			const absolutePaths = files
 				.filter(file => /\.(jpg|jpeg|png)$/i.test(file))
 				.map(file => path.join(sessionDir, file));
@@ -119,7 +129,7 @@ async function describeImage(imagePath, aiInstance, modelName) {
 				},
 				{
 					type: "image_url",
-					image_url: { url: `data:image/jpeg;base64,${base64Image}` }
+							image_url: { url: `data:${path.extname(imagePath).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg'};base64,${base64Image}` }
 				}
 			]
 		}],
@@ -129,5 +139,7 @@ async function describeImage(imagePath, aiInstance, modelName) {
 			top_p: 0.1
 		}
 	});
-	return response.choices[0].message.content;
+	const content = response?.choices?.[0]?.message?.content;
+	if (typeof content !== 'string' || !content.trim()) throw new Error('Модель описания изображения вернула пустой ответ');
+	return content.trim();
 }

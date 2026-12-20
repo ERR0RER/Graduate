@@ -10,12 +10,11 @@ export async function processScannerPDF(filePath, aiInstance, model, prompt) {
 		const scriptPath = path.resolve(__dirname, '../Scripts/converter.py');
 		const pythonProcess = spawn('python', [scriptPath, filePath]);
 
-		let fullAnalysis = "";
 		let buffer = "";
 		let pageCounter = 0;
 		let activePromises = [];
 
-		pythonProcess.stdout.on('data', async (data) => {
+		pythonProcess.stdout.on('data', (data) => {
 			buffer += data.toString();
 
 			let startIndex;
@@ -38,11 +37,13 @@ export async function processScannerPDF(filePath, aiInstance, model, prompt) {
 								role: 'user',
 								content: [
 									{ type: "text", text: `Это страница №${pageNum}. ${prompt}` },
-									{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${imgData}` } }
+								{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${imgData}` } }
 								]
 							}]
 						});
-						return `--- СТРАНИЦА №${pageNum} ---\n${response.choices[0].message.content}\n\n`;
+						const content = response?.choices?.[0]?.message?.content;
+						if (typeof content !== 'string' || !content.trim()) throw new Error('Пустой ответ');
+						return `--- СТРАНИЦА №${pageNum} ---\n${content.trim()}\n\n`;
 					} catch (err) {
 						return `--- СТРАНИЦА №${pageNum} ---\n[Ошибка анализа]\n\n`;
 					}
@@ -63,11 +64,11 @@ export async function processScannerPDF(filePath, aiInstance, model, prompt) {
 
 			try {
 				const results = await Promise.all(activePromises);
-				fullAnalysis = results.join("");
-				resolve(fullAnalysis.trim());
+				resolve(results.join("").trim());
 			} catch (error) {
 				reject(error);
 			}
 		});
+		pythonProcess.on('error', reject);
 	});
 }

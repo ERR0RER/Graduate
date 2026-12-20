@@ -1,6 +1,9 @@
 // middleware/fileValidator.js
 import path from 'path';
 
+const allowedExtensions = new Set(['.pdf', '.docx', '.jpg', '.jpeg', '.png']);
+const allowedMimeTypes = new Set(['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/octet-stream', 'image/jpeg', 'image/png']);
+
 export const validateUpload = (req, res, next) => {
 	if (!req.file) {
 		return res.status(400).json({
@@ -9,24 +12,14 @@ export const validateUpload = (req, res, next) => {
 		});
 	}
 
-	const allowedExtensions = ['.pdf', '.docx', '.jpg', '.jpeg', '.png'];
 	const ext = path.extname(req.file.originalname).toLowerCase();
 
-	if (!allowedExtensions.includes(ext)) {
+	if (!allowedExtensions.has(ext) || !allowedMimeTypes.has(req.file.mimetype)) {
 		return res.status(415).json({
 			success: false,
-			error: `Формат ${ext} не поддерживается. Разрешены: ${allowedExtensions.join(', ')}`
+			error: 'Тип файла не поддерживается. Разрешены PDF, DOCX, JPG и PNG.'
 		});
 	}
 
-	const maxSize = 10 * 1024 * 1024; // 10MB
-	if (req.file.size > maxSize) {
-		return res.status(413).json({
-			success: false,
-			error: 'Файл слишком большой. Максимальный размер: 10 МБ.'
-		});
-	}
-
-	console.log(`[VALIDATOR]: Файл ${req.file.originalname} прошел проверку.`);
 	next();
 };

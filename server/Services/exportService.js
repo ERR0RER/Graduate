@@ -6,6 +6,7 @@ import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const projectRoot = path.resolve(__dirname, '../..');
 
 
 
@@ -13,6 +14,15 @@ const cleanText = (text) => {
 	if (!text) return "";
 	return text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, "");
 };
+
+function resolveImagePath(imageUrl) {
+	if (typeof imageUrl !== 'string' || !imageUrl) return null;
+	const relative = imageUrl.replace(/^[/\\]+/, '').replace(/^uploads[/\\]/i, '');
+	const uploadsRoot = path.join(projectRoot, 'uploads');
+	const candidate = path.resolve(uploadsRoot, relative);
+	if (candidate !== uploadsRoot && !candidate.startsWith(`${uploadsRoot}${path.sep}`)) return null;
+	return fs.existsSync(candidate) ? candidate : null;
+}
 
 export async function generateExport(format, data) {
 	const { analysis, fileName, timestamp, images } = data;
@@ -74,19 +84,7 @@ export async function generateExport(format, data) {
 				for (let i = 0; i < images.length; i++) {
 					try {
 						const img = images[i];
-						const relativePath = img.url.startsWith('/') ? img.url.substring(1) : img.url;
-						const pathOptions = [
-							path.join(process.cwd(), relativePath),
-							path.join(process.cwd(), '..', relativePath)
-						];
-
-						let fullPath = null;
-						for (const opt of pathOptions) {
-							if (fs.existsSync(opt)) {
-								fullPath = opt;
-								break;
-							}
-						}
+						const fullPath = resolveImagePath(img.url);
 
 						if (fullPath) {
 							const imgBuffer = fs.readFileSync(fullPath);
@@ -140,7 +138,7 @@ export async function generateExport(format, data) {
 
 		case 'pdf':
 			const pdfDoc = new jsPDF();
-			const fontPath = path.join(process.cwd(), 'FONTS', 'Roboto-Regular.ttf');
+			const fontPath = path.join(projectRoot, 'server', 'FONTS', 'Roboto-Regular.ttf');
 
 			if (fs.existsSync(fontPath)) {
 				const fontBase64 = fs.readFileSync(fontPath).toString('base64');
@@ -197,16 +195,7 @@ export async function generateExport(format, data) {
 						const img = images[i];
 						if (!img || !img.url) continue;
 
-						const relativePath = img.url.startsWith('/') ? img.url.substring(1) : img.url;
-						const pathOptions = [
-							path.join(process.cwd(), relativePath),
-							path.join(process.cwd(), '..', relativePath)
-						];
-
-						let fullPath = null;
-						for (const opt of pathOptions) {
-							if (fs.existsSync(opt)) { fullPath = opt; break; }
-						}
+						const fullPath = resolveImagePath(img.url);
 
 						if (fullPath) {
 							const imgBuffer = fs.readFileSync(fullPath);

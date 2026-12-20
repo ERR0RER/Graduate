@@ -7,6 +7,8 @@ from pdf2image import convert_from_path
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 POPPLER_PATH = os.path.join(BASE_DIR, 'poppler', 'bin') 
+MAX_PAGES = 100
+MAX_IMAGES_PER_PAGE = 50
 
 if not os.path.exists(POPPLER_PATH):
     POPPLER_PATH = r'C:\poppler\poppler-24.08.0\Library\bin'
@@ -15,7 +17,7 @@ def pdf_to_base64(pdf_path):
     try:
         images = convert_from_path(pdf_path, dpi=150, poppler_path=POPPLER_PATH)
         if not images: return
-        for i, img in enumerate(images):
+        for i, img in enumerate(images[:MAX_PAGES]):
             buffered = io.BytesIO()
             img.save(buffered, format="JPEG")
             img_str = base64.b64encode(buffered.getvalue()).decode('utf-8')
@@ -33,11 +35,11 @@ def extract_images_to_folder(pdf_path, output_folder):
         doc = fitz.open(pdf_path)
         extracted_paths = []
 
-        for page_index in range(len(doc)):
+        for page_index in range(min(len(doc), MAX_PAGES)):
             page = doc[page_index]
             image_list = page.get_images(full=True)
 
-            for img_index, img in enumerate(image_list):
+            for img_index, img in enumerate(image_list[:MAX_IMAGES_PER_PAGE]):
                 xref = img[0]
                 base_image = doc.extract_image(xref)
                 image_bytes = base_image["image"]
@@ -55,6 +57,7 @@ def extract_images_to_folder(pdf_path, output_folder):
     
     except Exception as e:
         print(f"PYTHON_ERROR: {str(e)}", file=sys.stderr)
+        sys.exit(1)
 
 def extract_text_by_pages(pdf_path):
     try:

@@ -25,6 +25,7 @@ export class AnalyzeController {
 		let formattedMedia = [];
 
 		try {
+			if (!req.file) return res.status(400).json({ success: false, error: 'Файл не обнаружен.' });
 			const { customPrompt } = req.body;
 			const activePrompt = (customPrompt && customPrompt.trim().length > 2)
 				? customPrompt.trim()
@@ -46,6 +47,7 @@ export class AnalyzeController {
 				);
 			}
 
+			if (typeof analysisResult !== 'string' || !analysisResult.trim()) return res.status(502).json({ success: false, error: 'Сервис анализа не вернул результат.' });
 			clearedAnalysisResult = analysisResult.replace(/[*#]/g, '');
 
 			await new Promise(resolve => setTimeout(resolve, 1500));
@@ -83,7 +85,8 @@ export class AnalyzeController {
 			});
 
 		} catch (error) {
-			res.status(500).json({ error: 'Ошибка при выполнении анализа', details: error.message });
+			console.error('[ANALYZE_ERROR]', error);
+			if (!res.headersSent) res.status(500).json({ success: false, error: 'Ошибка при выполнении анализа.' });
 		} finally {
 			if (req.file && fs.existsSync(req.file.path)) {
 				try { fs.unlinkSync(req.file.path); } catch (e) { }
@@ -94,13 +97,15 @@ export class AnalyzeController {
 	exportFile = async (req, res) => {
 		try {
 			const { format, data } = req.body;
+			if (!['pdf', 'docx', 'txt'].includes(format) || !data || typeof data !== 'object') return res.status(400).json({ success: false, error: 'Некорректные данные для экспорта.' });
 			const { outputPath, outputFileName } = await generateExport(format, data);
 
 			res.download(outputPath, outputFileName, (err) => {
 				if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
 			});
 		} catch (error) {
-			res.status(500).json({ error: 'Ошибка генерации файла' });
+			console.error('[EXPORT_ERROR]', error);
+			if (!res.headersSent) res.status(500).json({ success: false, error: 'Ошибка генерации файла.' });
 		}
 	};
 }

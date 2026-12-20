@@ -3,6 +3,19 @@ import mammoth from 'mammoth';
 import pdf from 'pdf-parse-new';
 import { processScannerPDF } from './Services/pdfService.js'
 
+function requireTextResponse(response, source = 'AI') {
+	const content = response?.choices?.[0]?.message?.content;
+	if (typeof content !== 'string' || !content.trim()) {
+		throw new Error(`${source} вернул пустой ответ`);
+	}
+	return content.trim();
+}
+
+function imageMimeType(filePath) {
+	const ext = filePath.toLowerCase().split('.').pop();
+	return ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+}
+
 /**
  * @param {string} filePath - Путь до файла
  * @param {string} activePrompt - Промпт для нейросети
@@ -27,7 +40,7 @@ export async function processDocx(
 		}],
 		options: { num_ctx: 2048 }
 	});
-	return response.choices[0].message.content;
+	return requireTextResponse(response, 'Модель анализа DOCX');
 }
 
 /**
@@ -53,7 +66,7 @@ export async function processImage(
 			role: 'user',
 			content: [
 				{ type: "text", text: activePrompt },
-				{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${base64Image}` } }
+				{ type: "image_url", image_url: { url: `data:${imageMimeType(filePath)};base64,${base64Image}` } }
 			]
 		}],
 		options: {
@@ -61,7 +74,7 @@ export async function processImage(
 			temperature: 0.1
 		}
 	});
-	return response.choices[0].message.content;
+	return requireTextResponse(response, 'Модель анализа изображения');
 }
 
 /**
@@ -96,5 +109,5 @@ export async function processPDF(
 			content: `${activePrompt}:\n${data.text}`
 		}]
 	});
-	return response.choices[0].message.content;
+	return requireTextResponse(response, 'Модель анализа PDF');
 }

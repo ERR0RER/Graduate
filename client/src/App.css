@@ -121,6 +121,37 @@ header h1 span {
 	white-space: pre-wrap;
 	line-height: 1.6;
 	margin-bottom: 20px;
+	width: 100%;
+	min-height: 220px;
+	padding: 10px;
+	box-sizing: border-box;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	resize: vertical;
+}
+
+.image-item-result textarea {
+	width: 100%;
+	min-height: 60px;
+	box-sizing: border-box;
+	padding: 4px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	font: inherit;
+	color: #64748b;
+	resize: vertical;
+}
+
+.error-message {
+	margin: 12px 0;
+	padding: 10px 14px;
+	border-radius: 8px;
+	background: #fef2f2;
+	color: #b91c1c;
+	text-align: left;
 }
 
 button {
